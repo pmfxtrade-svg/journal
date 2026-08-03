@@ -1,0 +1,6 @@
+{
+  "name": "ZellaJournal",
+  "description": "A high-fidelity dynamic trading journal dashboard featuring offline-first local storage, local chart screenshot attachments, manual AI prompt copy helpers, and complete JSON backup and restore capabilities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

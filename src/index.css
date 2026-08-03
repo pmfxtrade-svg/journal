@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+}
+
+/* Force pure black for all pale texts to make fonts perfectly readable as requested */
+.dark .text-slate-400, .dark .text-zinc-400,
+.dark .text-slate-500, .dark .text-zinc-500,
+.dark .text-slate-300, .dark .text-zinc-300,
+.text-slate-400, .text-zinc-400,
+.text-slate-500, .text-zinc-500,
+.text-slate-300, .text-zinc-300 {
+  color: #000000 !important; /* pure black */
+}
+
+/* Increase generic font weight/readability globally */
+body {
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Add custom animations if needed */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.2s ease-out forwards;
+}
+
+/* Make card borders slightly darker as requested */
+.border-slate-100 {
+  border-color: #cbd5e1 !important; /* slate-300 */
+}
+.border-slate-200 {
+  border-color: #94a3b8 !important; /* slate-400 */
+}
+.dark .border-zinc-800, .dark .border-\[\#1e1e2d\] {
+  border-color: #3f3f46 !important; /* zinc-700 */
+}
+.dark .border-zinc-700 {
+  border-color: #52525b !important; /* zinc-600 */
+}

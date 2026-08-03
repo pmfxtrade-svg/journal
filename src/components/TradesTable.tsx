@@ -1,0 +1,627 @@
+import React, { useState } from 'react';
+import { 
+  ArrowUpRight, 
+  ArrowDownRight, 
+  Trash2, 
+  Image as ImageIcon, 
+  Eye,
+  AlertCircle,
+  LayoutGrid,
+  List,
+  BookOpen,
+  Copy,
+  Sparkles,
+  Edit
+} from 'lucide-react';
+import { Trade } from '../types';
+import SafeImage from './SafeImage';
+import { TradingAccount } from './AccountsSidebar';
+import TradeDetailModal from './TradeDetailModal';
+
+interface TradesTableProps {
+  trades: Trade[];
+  onDeleteTrade: (id: string) => void;
+  onEditTrade: (trade: Trade) => void;
+  accounts: TradingAccount[];
+}
+
+export default function TradesTable({ trades, onDeleteTrade, onEditTrade, accounts }: TradesTableProps) {
+  const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [selectedDetailTrade, setSelectedDetailTrade] = useState<Trade | null>(null);
+  const [copiedState, setCopiedState] = useState<Record<string, 'ChatGPT' | 'Claude' | 'Gemini' | null>>({});
+
+  // We only show CLOSED trades as requested ("Open Positions" is removed)
+  const filteredTrades = trades.filter((t) => t.status === 'CLOSED');
+
+  // Sort trades so latest are at the top
+  const sortedTrades = [...filteredTrades].sort(
+    (a, b) => new Date(`${b.date}T${b.time || '00:00'}`).getTime() - new Date(`${a.date}T${a.time || '00:00'}`).getTime()
+  );
+
+  const handleDeleteClick = (trade: Trade) => {
+    const isConfirmed = window.confirm(
+      `Are you sure you want to delete the trade for ${trade.symbol} on ${trade.date}? This trade will be permanently erased.`
+    );
+    if (isConfirmed) {
+      onDeleteTrade(trade.id);
+    }
+  };
+
+  const handleCopyPrompt = (trade: Trade, aiName: 'ChatGPT' | 'Claude' | 'Gemini') => {
+    const isBuy = trade.direction === 'BUY';
+    const pnlStatus = trade.pnl >= 0 ? `Profitable (+$${trade.pnl})` : `Loss (-$${trade.pnl})`;
+    
+    const promptText = `Hello ${aiName}, I am a professional trader. I would like you to analyze and review this trade setup from my journal.
+I have uploaded the technical chart screenshot(s) for this trade. Please analyze my execution and the chart details:
+
+Trade Parameters:
+- Symbol: ${trade.symbol}
+- Direction: ${trade.direction} (${isBuy ? 'BUY / LONG' : 'SELL / SHORT'})
+- Entry Price: $${trade.entryPrice}
+- Exit Price: $${trade.exitPrice}
+- Stop Loss: ${trade.stopLoss ? `$${trade.stopLoss}` : 'Not Set'}
+- Take Profit: ${trade.takeProfit ? `$${trade.takeProfit}` : 'Not Set'}
+- Size / Qty: ${trade.quantity}
+- Net P&L: $${trade.pnl} (${pnlStatus})
+- Date & Time: ${trade.date} ${trade.time || ''}
+- My Trade Notes: ${trade.notes || 'No notes logged.'}
+
+Please review my entry/exit timing, risk-to-reward ratio, and recommend actionable adjustments to reduce mistakes and optimize my edge. Keep your response structured, practical, and highly analytical.`;
+
+    const aiUrls = {
+      ChatGPT: 'https://chatgpt.com',
+      Claude: 'https://claude.ai',
+      Gemini: 'https://gemini.google.com',
+    };
+
+    try {
+      window.open(aiUrls[aiName], '_blank');
+    } catch (e) {
+      console.error('Failed to open AI tab:', e);
+    }
+
+    navigator.clipboard.writeText(promptText).then(() => {
+      setCopiedState(prev => ({ ...prev, [trade.id]: aiName }));
+      setTimeout(() => {
+        setCopiedState(prev => ({ ...prev, [trade.id]: null }));
+      }, 2500);
+    });
+  };
+
+  const formatCurrency = (val: number) => {
+    return new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      maximumFractionDigits: 2,
+    }).format(val);
+  };
+
+  return (
+    <div id="trades-table-view" className="bg-white dark:bg-zinc-900 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm overflow-hidden transition-colors">
+      
+      {/* Header bar with View Mode Switcher */}
+      <div className="flex items-center justify-between px-6 py-4 border-b border-slate-50 dark:border-zinc-800/80 bg-slate-50/20 dark:bg-zinc-950/20">
+        <div className="flex items-center gap-2">
+          <BookOpen className="w-4 h-4 text-indigo-500" />
+          <h3 className="text-sm font-bold text-slate-800 dark:text-zinc-100">
+            Trades Journal Log
+          </h3>
+          <span className="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/20 px-2.5 py-0.5 rounded-full">
+            {filteredTrades.length} Trades
+          </span>
+        </div>
+
+        {/* View Switcher buttons */}
+        <div className="flex items-center gap-1 bg-slate-100 dark:bg-zinc-800/80 p-1 rounded-xl">
+          <button
+            id="view-mode-table-btn"
+            onClick={() => setViewMode('table')}
+            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              viewMode === 'table'
+                ? 'bg-white dark:bg-zinc-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                : 'text-slate-400 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'
+            }`}
+            title="Table View"
+          >
+            <List className="w-4 h-4" />
+          </button>
+          <button
+            id="view-mode-grid-btn"
+            onClick={() => setViewMode('grid')}
+            className={`p-1.5 rounded-lg transition-all cursor-pointer ${
+              viewMode === 'grid'
+                ? 'bg-white dark:bg-zinc-700 text-indigo-600 dark:text-indigo-300 shadow-sm'
+                : 'text-slate-400 dark:text-zinc-500 hover:text-slate-700 dark:hover:text-zinc-300'
+            }`}
+            title="Grid View"
+          >
+            <LayoutGrid className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Conditional rendering based on viewMode */}
+      {viewMode === 'table' ? (
+        /* TABLE VIEW */
+        <div className="w-full overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50/50 dark:bg-zinc-850/40 text-[11px] font-bold uppercase text-slate-400 dark:text-zinc-500 tracking-wider border-b border-slate-100 dark:border-zinc-800/60">
+                <th className="px-6 py-3.5 text-center">Trade #</th>
+                <th className="px-6 py-3.5">Date</th>
+                <th className="px-6 py-3.5">Symbol</th>
+                <th className="px-6 py-3.5">Type</th>
+                <th className="px-6 py-3.5 text-right">Entry Price</th>
+                <th className="px-6 py-3.5 text-right">Exit Price</th>
+                <th className="px-6 py-3.5 text-right">Qty</th>
+                <th className="px-6 py-3.5 text-right">Net P&L</th>
+                <th className="px-6 py-3.5">Charts / AI Connect</th>
+                <th className="px-6 py-3.5 text-center">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-zinc-800/50 text-xs text-slate-700 dark:text-zinc-300 font-medium">
+              {sortedTrades.length > 0 ? (
+                sortedTrades.map((trade, idx) => {
+                  const isBuy = trade.direction === 'BUY';
+                  const isProfit = trade.pnl >= 0;
+                  // Sequential trade number (chronological)
+                  const tradeNumber = sortedTrades.length - idx;
+
+                  return (
+                    <tr 
+                      key={trade.id} 
+                      onClick={() => setSelectedDetailTrade(trade)}
+                      className="hover:bg-slate-50/30 dark:hover:bg-zinc-850/10 transition-colors cursor-pointer"
+                    >
+                      {/* Trade Number */}
+                      <td className="px-6 py-4 text-center font-extrabold text-slate-400 dark:text-zinc-500">
+                        #{tradeNumber}
+                      </td>
+
+                      {/* Date */}
+                      <td className="px-6 py-4 font-semibold whitespace-nowrap">
+                        <div>
+                          <p className="text-slate-800 dark:text-zinc-100">{trade.date}</p>
+                          <p className="text-[10px] text-slate-400 dark:text-zinc-500">{trade.time || '10:00'}</p>
+                        </div>
+                      </td>
+
+                      {/* Symbol */}
+                      <td className="px-6 py-4 font-black text-slate-900 dark:text-white whitespace-nowrap uppercase">
+                        {trade.symbol}
+                      </td>
+
+                      {/* Direction */}
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          isBuy
+                            ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400'
+                            : 'bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400'
+                        }`}>
+                          {isBuy ? (
+                            <>
+                              <ArrowUpRight className="w-3.5 h-3.5" />
+                              <span>BUY / LONG</span>
+                            </>
+                          ) : (
+                            <>
+                              <ArrowDownRight className="w-3.5 h-3.5" />
+                              <span>SELL / SHORT</span>
+                            </>
+                          )}
+                        </span>
+                      </td>
+
+                      {/* Entry Price */}
+                      <td className="px-6 py-4 text-right font-bold whitespace-nowrap text-slate-800 dark:text-zinc-200">
+                        ${trade.entryPrice.toLocaleString()}
+                      </td>
+
+                      {/* Exit Price */}
+                      <td className="px-6 py-4 text-right font-bold whitespace-nowrap text-slate-800 dark:text-zinc-200">
+                        ${trade.exitPrice.toLocaleString()}
+                      </td>
+
+                      {/* Quantity */}
+                      <td className="px-6 py-4 text-right font-semibold whitespace-nowrap text-slate-400 dark:text-zinc-400">
+                        {trade.quantity.toLocaleString()}
+                      </td>
+
+                      {/* Net P&L */}
+                      <td className={`px-6 py-4 text-right font-extrabold whitespace-nowrap text-sm ${
+                        isProfit ? 'text-emerald-500' : 'text-rose-500'
+                      }`}>
+                        {formatCurrency(trade.pnl)}
+                      </td>
+
+                      {/* Charts and AI Buttons */}
+                      <td className="px-6 py-4 max-w-sm">
+                        <div className="flex flex-col gap-1.5">
+                          {trade.notes ? (
+                            <p className="text-[11px] text-slate-550 dark:text-zinc-400 font-semibold line-clamp-1 truncate" title={trade.notes}>
+                              {trade.notes}
+                            </p>
+                          ) : (
+                            <p className="text-[11px] text-slate-300 dark:text-zinc-600 italic">No technical notes logged.</p>
+                          )}
+                          
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(trade.chartUrl || trade.chartUrl2) && (
+                              <div className="flex items-center gap-1 mr-1">
+                                <span className="text-[9px] font-bold text-indigo-500 bg-indigo-50 dark:bg-indigo-950/20 px-1.5 py-0.5 rounded flex items-center gap-0.5 select-none">
+                                  <ImageIcon className="w-3 h-3" />
+                                  <span>{trade.chartUrl && trade.chartUrl2 ? '2 Charts' : '1 Chart'}</span>
+                                </span>
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedDetailTrade(trade);
+                                  }}
+                                  className="text-slate-400 dark:text-zinc-500 hover:text-indigo-600 dark:hover:text-indigo-400 p-0.5 rounded cursor-pointer transition-colors"
+                                  title="Preview Trade Details & Charts"
+                                >
+                                  <Eye className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+
+                            {/* Prompt copy indicators */}
+                            <div className="flex items-center gap-1 text-[9px] text-slate-400 font-semibold">
+                              <span className="text-slate-400/80">Copy Prompt:</span>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCopyPrompt(trade, 'ChatGPT');
+                                }}
+                                className={`px-1.5 py-0.5 rounded font-extrabold transition-all cursor-pointer select-none active:scale-95 ${
+                                  copiedState[trade.id] === 'ChatGPT'
+                                    ? 'bg-orange-500 text-white'
+                                    : 'bg-orange-50 dark:bg-orange-950/20 text-orange-600 dark:text-orange-400 hover:bg-orange-100'
+                                }`}
+                              >
+                                {copiedState[trade.id] === 'ChatGPT' ? '✓ Copied' : 'ChatGPT'}
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCopyPrompt(trade, 'Claude');
+                                }}
+                                className={`px-1.5 py-0.5 rounded font-extrabold transition-all cursor-pointer select-none active:scale-95 ${
+                                  copiedState[trade.id] === 'Claude'
+                                    ? 'bg-amber-600 text-white'
+                                    : 'bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-500 hover:bg-amber-100'
+                                }`}
+                              >
+                                {copiedState[trade.id] === 'Claude' ? '✓ Copied' : 'Claude'}
+                              </button>
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCopyPrompt(trade, 'Gemini');
+                                }}
+                                className={`px-1.5 py-0.5 rounded font-extrabold transition-all cursor-pointer select-none active:scale-95 ${
+                                  copiedState[trade.id] === 'Gemini'
+                                    ? 'bg-blue-600 text-white'
+                                    : 'bg-blue-50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 hover:bg-blue-100'
+                                }`}
+                              >
+                                {copiedState[trade.id] === 'Gemini' ? '✓ Copied' : 'Gemini'}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-6 py-4 text-center whitespace-nowrap">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEditTrade(trade);
+                            }}
+                            className="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                            title="Edit trade record (ویرایش معامله)"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteClick(trade);
+                            }}
+                            className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer transition-colors"
+                            title="Delete trade record"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={10} className="px-6 py-12 text-center text-slate-400 dark:text-zinc-500">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <AlertCircle className="w-6 h-6 text-slate-300 dark:text-zinc-600" />
+                      <p className="text-xs font-bold">No recorded trades found.</p>
+                      <p className="text-[10px] text-slate-450">Log a new trade to populate your journal.</p>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        /* GRID VIEW */
+        <div className="p-6">
+          {sortedTrades.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-3 gap-6">
+              {sortedTrades.map((trade, idx) => {
+                const isBuy = trade.direction === 'BUY';
+                const isProfit = trade.pnl >= 0;
+                const tradeNumber = sortedTrades.length - idx;
+
+                const hasImg1 = !!trade.chartUrl;
+                const hasImg2 = !!trade.chartUrl2;
+
+                return (
+                  <div 
+                    key={trade.id} 
+                    onClick={() => setSelectedDetailTrade(trade)}
+                    className="bg-white dark:bg-zinc-900 border border-slate-100 dark:border-zinc-800/80 rounded-2xl overflow-hidden shadow-sm flex flex-col hover:shadow-md transition-all group relative cursor-pointer"
+                  >
+                    {/* Upper Card: LARGER Chart Image Grid as requested */}
+                    <div className="relative h-60 bg-slate-50 dark:bg-zinc-950 overflow-hidden border-b border-slate-100 dark:border-zinc-800/50 flex">
+                      
+                      {/* Grid Badge */}
+                      <div className="absolute top-3 left-3 bg-black/70 backdrop-blur-sm text-white font-black text-[10px] px-2 py-0.5 rounded-lg z-10 select-none">
+                        Trade #{tradeNumber}
+                      </div>
+
+                      {hasImg1 || hasImg2 ? (
+                        <div className={`w-full h-full grid ${hasImg1 && hasImg2 ? 'grid-cols-2 divide-x divide-slate-200 dark:divide-zinc-800' : 'grid-cols-1'}`}>
+                          {hasImg1 && (
+                            <div className="relative w-full h-full overflow-hidden">
+                              <SafeImage 
+                                src={trade.chartUrl} 
+                                alt="Entry Chart" 
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              <span className="absolute bottom-2 left-2 bg-slate-900/60 text-white font-bold text-[8px] px-1 py-0.5 rounded">Entry</span>
+                            </div>
+                          )}
+                          {hasImg2 && (
+                            <div className="relative w-full h-full overflow-hidden">
+                              <SafeImage 
+                                src={trade.chartUrl2} 
+                                alt="Exit Chart" 
+                                className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                              <span className="absolute bottom-2 left-2 bg-slate-900/60 text-white font-bold text-[8px] px-1 py-0.5 rounded">Exit</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        /* Fallback visualization */
+                        <div className="absolute inset-0 p-4 flex flex-col justify-between bg-gradient-to-br from-indigo-50/40 to-purple-50/10 dark:from-indigo-950/10 dark:to-zinc-900/40 select-none">
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
+                            {trade.symbol} Chart Preview
+                          </span>
+                          <div className="w-full h-20 flex items-center justify-center">
+                            <svg className="w-full h-12" viewBox="0 0 100 30" fill="none" preserveAspectRatio="none">
+                              {isBuy ? (
+                                <>
+                                  <path d="M0,25 Q25,20 50,15 T100,2" stroke="#10b981" strokeWidth="2" strokeLinecap="round" />
+                                  <path d="M0,25 Q25,20 50,15 T100,2 L100,30 L0,30 Z" fill="url(#green-gradient)" opacity="0.05" />
+                                </>
+                              ) : (
+                                <>
+                                  <path d="M0,2 Q25,8 50,15 T100,28" stroke="#f43f5e" strokeWidth="2" strokeLinecap="round" />
+                                  <path d="M0,2 Q25,8 50,15 T100,28 L100,30 L0,30 Z" fill="url(#red-gradient)" opacity="0.05" />
+                                </>
+                              )}
+                              <defs>
+                                <linearGradient id="green-gradient" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0%" stopColor="#10b981" />
+                                  <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+                                </linearGradient>
+                                <linearGradient id="red-gradient" x1="0" y1="0" x2="0" y2="1">
+                                  <stop offset="0%" stopColor="#f43f5e" />
+                                  <stop offset="100%" stopColor="#f43f5e" stopOpacity="0" />
+                                </linearGradient>
+                              </defs>
+                            </svg>
+                          </div>
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] text-slate-400 dark:text-zinc-500 italic">No chart image</span>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                              isBuy ? 'text-emerald-500 bg-emerald-500/10' : 'text-rose-500 bg-rose-500/10'
+                            }`}>
+                              {trade.direction}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Quick Hover Overlay */}
+                      {(hasImg1 || hasImg2) && (
+                        <div className="absolute inset-0 bg-slate-950/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedDetailTrade(trade);
+                            }}
+                            className="bg-white dark:bg-zinc-900 text-slate-800 dark:text-zinc-100 p-2.5 rounded-full shadow-lg hover:scale-105 transition-transform cursor-pointer"
+                            title="Preview Charts"
+                          >
+                            <Eye className="w-5 h-5" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Lower Card: Trade Information */}
+                    <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
+                      <div className="space-y-3">
+                        {/* Title Row: Symbol, Direction & P&L */}
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-black text-slate-900 dark:text-white uppercase">
+                              {trade.symbol}
+                            </span>
+                            <span className={`inline-flex items-center text-[9px] font-bold px-2 py-0.5 rounded-full ${
+                              isBuy
+                                ? 'bg-emerald-50 dark:bg-emerald-950/20 text-emerald-600 dark:text-emerald-400'
+                                : 'bg-rose-50 dark:bg-rose-950/20 text-rose-600 dark:text-rose-400'
+                            }`}>
+                              {trade.direction}
+                            </span>
+                          </div>
+                          <span className={`text-sm font-black ${
+                            isProfit ? 'text-emerald-500' : 'text-rose-500'
+                          }`}>
+                            {formatCurrency(trade.pnl)}
+                          </span>
+                        </div>
+
+                        {/* Date / Time and Quantity */}
+                        <div className="flex justify-between items-center text-[10px] text-slate-400 dark:text-zinc-500 font-bold">
+                          <span>{trade.date} • {trade.time || '10:00'}</span>
+                          <span>Qty: {trade.quantity.toLocaleString()}</span>
+                        </div>
+
+                        {/* Prices block */}
+                        <div className="grid grid-cols-2 gap-2 bg-slate-50 dark:bg-zinc-850/40 p-2.5 rounded-xl text-[11px] border border-slate-100/50 dark:border-zinc-800/40">
+                          <div>
+                            <span className="text-slate-400 dark:text-zinc-500 block text-[9px] uppercase tracking-wider font-bold">Entry Price</span>
+                            <span className="font-bold text-slate-700 dark:text-zinc-300">
+                              ${trade.entryPrice.toLocaleString()}
+                            </span>
+                          </div>
+                          <div className="text-right">
+                            <span className="text-slate-400 dark:text-zinc-500 block text-[9px] uppercase tracking-wider font-bold">Exit Price</span>
+                            <span className="font-bold text-slate-700 dark:text-zinc-300">
+                              ${trade.exitPrice.toLocaleString()}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Notes */}
+                        {trade.notes ? (
+                          <div className="bg-slate-50/50 dark:bg-zinc-850/20 p-2 rounded-lg border border-dashed border-slate-100 dark:border-zinc-800/30">
+                            <p className="text-[11px] text-slate-550 dark:text-zinc-400 leading-relaxed line-clamp-2 italic" title={trade.notes}>
+                              &ldquo;{trade.notes}&rdquo;
+                            </p>
+                          </div>
+                        ) : (
+                          <p className="text-[10px] text-slate-350 dark:text-zinc-650 italic">No technical notes logged.</p>
+                        )}
+
+                        {/* Prompt Copy Row in Grid Card */}
+                        <div className="pt-2.5 border-t border-slate-100 dark:border-zinc-800/40 flex flex-col gap-1.5 text-[10px]">
+                          <span className="font-bold text-slate-400">Copy Analysis Prompt:</span>
+                          <div className="flex justify-between gap-1">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopyPrompt(trade, 'ChatGPT');
+                              }}
+                              className={`flex-1 text-[9px] font-bold py-1 rounded transition-all cursor-pointer select-none active:scale-95 text-center ${
+                                copiedState[trade.id] === 'ChatGPT'
+                                  ? 'bg-orange-500 text-white'
+                                  : 'bg-orange-50 dark:bg-orange-950/25 text-orange-600 dark:text-orange-400 hover:bg-orange-100/80'
+                              }`}
+                            >
+                              {copiedState[trade.id] === 'ChatGPT' ? '✓ Copied' : 'ChatGPT'}
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopyPrompt(trade, 'Claude');
+                              }}
+                              className={`flex-1 text-[9px] font-bold py-1 rounded transition-all cursor-pointer select-none active:scale-95 text-center ${
+                                copiedState[trade.id] === 'Claude'
+                                  ? 'bg-amber-600 text-white'
+                                  : 'bg-amber-50 dark:bg-amber-950/25 text-amber-700 dark:text-amber-500 hover:bg-amber-100/80'
+                              }`}
+                            >
+                              {copiedState[trade.id] === 'Claude' ? '✓ Copied' : 'Claude'}
+                            </button>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopyPrompt(trade, 'Gemini');
+                              }}
+                              className={`flex-1 text-[9px] font-bold py-1 rounded transition-all cursor-pointer select-none active:scale-95 text-center ${
+                                copiedState[trade.id] === 'Gemini'
+                                  ? 'bg-blue-600 text-white'
+                                  : 'bg-blue-50 dark:bg-blue-950/25 text-blue-600 dark:text-blue-400 hover:bg-blue-100/80'
+                              }`}
+                            >
+                              {copiedState[trade.id] === 'Gemini' ? '✓ Copied' : 'Gemini'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Card Action footer */}
+                      <div className="flex items-center justify-end gap-1.5 pt-3 border-t border-slate-50 dark:border-zinc-800/45">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditTrade(trade);
+                          }}
+                          className="text-slate-400 hover:text-indigo-600 p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-zinc-800 cursor-pointer transition-colors"
+                          title="Edit trade (ویرایش معامله)"
+                        >
+                          <Edit className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteClick(trade);
+                          }}
+                          className="text-slate-400 hover:text-rose-500 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/20 cursor-pointer transition-colors"
+                          title="Delete trade"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="py-12 text-center text-slate-400 dark:text-zinc-500">
+              <div className="flex flex-col items-center justify-center gap-2">
+                <AlertCircle className="w-6 h-6 text-slate-300 dark:text-zinc-600" />
+                <p className="text-xs font-bold">No trades found.</p>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Fullscreen Trade Detail Modal */}
+      {selectedDetailTrade && (
+        <TradeDetailModal
+          trade={selectedDetailTrade}
+          accounts={accounts}
+          onClose={() => setSelectedDetailTrade(null)}
+          onDelete={() => {
+            onDeleteTrade(selectedDetailTrade.id);
+            setSelectedDetailTrade(null);
+          }}
+          onEdit={() => {
+            onEditTrade(selectedDetailTrade);
+            setSelectedDetailTrade(null);
+          }}
+        />
+      )}
+    </div>
+  );
+}
