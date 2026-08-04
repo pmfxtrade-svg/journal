@@ -14,6 +14,7 @@ interface DatabaseStatusModalProps {
   onClose: () => void;
   tradesCount: number;
   userEmail: string | null;
+  userId?: string | null;
   trades?: Trade[];
   accounts?: TradingAccount[];
   onRefresh?: () => Promise<void>;
@@ -24,6 +25,7 @@ export default function DatabaseStatusModal({
   onClose, 
   tradesCount, 
   userEmail,
+  userId = null,
   trades = [],
   accounts = [],
   onRefresh,
@@ -108,8 +110,8 @@ CREATE POLICY "Allow anon all on accounts" ON accounts FOR ALL USING (true) WITH
         setIsPushing(false);
         return;
       }
-      const tradesRes = await syncAllTradesToSupabase(trades);
-      const accountsRes = await syncAllAccountsToSupabase(accounts);
+      const tradesRes = await syncAllTradesToSupabase(trades, userId || undefined);
+      const accountsRes = await syncAllAccountsToSupabase(accounts, userId || undefined);
       if (tradesRes.success && accountsRes.success) {
         setSyncStatus({
           type: 'success',
@@ -132,8 +134,8 @@ CREATE POLICY "Allow anon all on accounts" ON accounts FOR ALL USING (true) WITH
     setIsFetching(true);
     setSyncStatus({ type: 'info', text: 'در حال دریافت اطلاعات از سوپابیس...' });
     try {
-      const remoteTrades = await fetchTradesFromSupabase();
-      const remoteAccounts = await fetchAccountsFromSupabase();
+      const remoteTrades = await fetchTradesFromSupabase(userId || undefined);
+      const remoteAccounts = await fetchAccountsFromSupabase(userId || undefined);
       if (onSyncSuccess) {
         onSyncSuccess(remoteTrades, remoteAccounts);
       }

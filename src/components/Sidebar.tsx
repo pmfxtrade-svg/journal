@@ -84,6 +84,47 @@ export default function Sidebar({
 
       {/* Bottom Theme and Status */}
       <div className="p-4 border-t border-[#1e1e2d] space-y-4">
+        {/* User Auth Section */}
+        <div className="bg-[#151521] p-3 rounded-xl border border-[#1e1e2d] space-y-2">
+          {user ? (
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <div className="bg-indigo-600/20 p-1.5 rounded-lg text-indigo-400">
+                  <User className="w-4 h-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-bold text-white truncate">
+                    {user.displayName || user.email?.split('@')[0]}
+                  </p>
+                  <p className="text-[10px] text-white/50 truncate animate-pulse">
+                    {user.email}
+                  </p>
+                </div>
+              </div>
+              <button
+                id="sidebar-signout-btn"
+                onClick={onSignOut}
+                className="w-full bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 py-1.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-rose-500/20"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>خروج از حساب (Sign Out)</span>
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-1.5 text-center">
+              <p className="text-[10px] text-white/50">برای ذخیره ابری اطلاعات وارد شوید</p>
+              <button
+                id="sidebar-signin-btn"
+                onClick={onSignIn}
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-md"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>ورود / ثبت‌نام (Sign In)</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         {/* Theme Switcher */}
         <div className="flex items-center justify-between bg-[#151521] p-2 rounded-lg">
           <span className="text-xs text-white/70">Theme</span>

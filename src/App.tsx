@@ -15,7 +15,19 @@ import {
   saveAutoBackupSnapshot,
   getAllLocalImages
 } from './lib/imageStorage';
-import { saveTradeToSupabase, deleteTradeFromSupabase } from './lib/supabase';
+import { 
+  saveTradeToSupabase, 
+  deleteTradeFromSupabase, 
+  saveAccountToSupabase, 
+  deleteAccountFromSupabase, 
+  testSupabaseConnection, 
+  fetchTradesFromSupabase, 
+  fetchAccountsFromSupabase,
+  SupabaseUser,
+  initAuth,
+  signOutUser,
+  supabase
+} from './lib/supabase';
 
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
@@ -31,6 +43,7 @@ import SettingsModal from './components/SettingsModal';
 import TradeDetailModal from './components/TradeDetailModal';
 import DatabaseStatusModal from './components/DatabaseStatusModal';
 import DayTradesModal from './components/DayTradesModal';
+import AuthModal from './components/AuthModal';
 
 // Mock Initial realistic trades
 const INITIAL_DEMO_TRADES: Trade[] = [];
@@ -69,29 +82,84 @@ export default function App() {
     ];
   });
 
-  // Async loader from IndexedDB to guarantee accurate local sync on mount
+  // Async loader from IndexedDB to guarantee accurate local sync on mount + automatic Supabase fetch
+  const [isDbLoaded, setIsDbLoaded] = useState(false);
+  const [user, setUser] = useState<SupabaseUser | null>(null);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+
   useEffect(() => {
     async function loadLocalDB() {
+      // 1. First, load from local IndexedDB for immediate UI responsiveness
       const dbTrades = await getLocalTrades();
-      if (dbTrades !== null) {
+      if (dbTrades !== null && dbTrades.length > 0) {
         setTrades(dbTrades);
       }
       const dbAccounts = await getLocalAccounts();
-      if (dbAccounts !== null) {
+      if (dbAccounts !== null && dbAccounts.length > 0) {
         setAccounts(dbAccounts);
+      }
+
+      // 2. Then, attempt to pull latest accounts and trades from Supabase automatically
+      try {
+        const conn = await testSupabaseConnection();
+        if (conn.success) {
+          const { data: { session } } = await supabase.auth.getSession();
+          const activeUserId = session?.user?.id;
+          if (session?.user) {
+            setUser({
+              id: session.user.id,
+              email: session.user.email,
+              displayName: session.user.user_metadata?.display_name
+            });
+          }
+
+          const remoteAccounts = await fetchAccountsFromSupabase(activeUserId);
+          if (remoteAccounts && remoteAccounts.length > 0) {
+            setAccounts(remoteAccounts);
+          }
+          const remoteTrades = await fetchTradesFromSupabase(activeUserId);
+          if (remoteTrades && remoteTrades.length > 0) {
+            setTrades(remoteTrades);
+          }
+        }
+      } catch (err) {
+        console.warn('Auto-sync from Supabase failed on startup:', err);
+      } finally {
+        setIsDbLoaded(true);
       }
     }
     loadLocalDB();
   }, []);
 
+  // Set up real-time auth listener
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (activeUser) => {
+        setUser(activeUser);
+        fetchAccountsFromSupabase(activeUser.id).then(remoteAccounts => {
+          if (remoteAccounts && remoteAccounts.length > 0) setAccounts(remoteAccounts);
+        });
+        fetchTradesFromSupabase(activeUser.id).then(remoteTrades => {
+          if (remoteTrades && remoteTrades.length > 0) setTrades(remoteTrades);
+        });
+      },
+      () => {
+        setUser(null);
+      }
+    );
+    return () => unsubscribe();
+  }, []);
+
   // Save accounts to cache & IndexedDB
   useEffect(() => {
+    if (!isDbLoaded) return;
     localStorage.setItem('trading_accounts', JSON.stringify(accounts));
     saveLocalAccounts(accounts);
-  }, [accounts]);
+  }, [accounts, isDbLoaded]);
 
   // Sync state to LocalStorage & IndexedDB
   useEffect(() => {
+    if (!isDbLoaded) return;
     localStorage.setItem('local_journal_trades', JSON.stringify(trades));
     saveLocalTrades(trades);
     
@@ -99,7 +167,7 @@ export default function App() {
     if (trades && trades.length > 0) {
       saveAutoBackupSnapshot(trades, accounts);
     }
-  }, [trades]);
+  }, [trades, isDbLoaded]);
 
   // Handle adding a new account
   const handleAddAccount = (name: string, type: 'LIVE' | 'DEMO', balance: number) => {
@@ -114,24 +182,59 @@ export default function App() {
     };
     setAccounts(prev => [...prev, newAcc]);
     triggerStatusMessage(`Trading account "${name}" created successfully.`);
+    // Sync to Supabase in real-time
+    saveAccountToSupabase(newAcc, user?.id || undefined).catch(e => console.error('Supabase save error', e));
   };
 
   // Handle editing an account
   const handleEditAccount = (accountId: string, name: string, type: 'LIVE' | 'DEMO', balance: number) => {
-    setAccounts(prev => prev.map(a => a.id === accountId ? { ...a, name, type, balance } : a));
+    let updatedAcc: TradingAccount | null = null;
+    setAccounts(prev => prev.map(a => {
+      if (a.id === accountId) {
+        updatedAcc = { ...a, name, type, balance };
+        return updatedAcc;
+      }
+      return a;
+    }));
     triggerStatusMessage(`Account "${name}" updated successfully.`);
+    // Sync to Supabase in real-time
+    if (updatedAcc) {
+      saveAccountToSupabase(updatedAcc, user?.id || undefined).catch(e => console.error('Supabase save error', e));
+    }
   };
 
   // Handle archiving an account
   const handleArchiveAccount = (accountId: string) => {
-    setAccounts(prev => prev.map(a => a.id === accountId ? { ...a, isArchived: true } : a));
+    let updatedAcc: TradingAccount | null = null;
+    setAccounts(prev => prev.map(a => {
+      if (a.id === accountId) {
+        updatedAcc = { ...a, isArchived: true };
+        return updatedAcc;
+      }
+      return a;
+    }));
     triggerStatusMessage('Account successfully archived.');
+    // Sync to Supabase in real-time
+    if (updatedAcc) {
+      saveAccountToSupabase(updatedAcc, user?.id || undefined).catch(e => console.error('Supabase archive error', e));
+    }
   };
 
   // Handle unarchiving an account
   const handleUnarchiveAccount = (accountId: string) => {
-    setAccounts(prev => prev.map(a => a.id === accountId ? { ...a, isArchived: false } : a));
+    let updatedAcc: TradingAccount | null = null;
+    setAccounts(prev => prev.map(a => {
+      if (a.id === accountId) {
+        updatedAcc = { ...a, isArchived: false };
+        return updatedAcc;
+      }
+      return a;
+    }));
     triggerStatusMessage('Account successfully unarchived.');
+    // Sync to Supabase in real-time
+    if (updatedAcc) {
+      saveAccountToSupabase(updatedAcc, user?.id || undefined).catch(e => console.error('Supabase unarchive error', e));
+    }
   };
 
   // Handle deleting an account
@@ -151,6 +254,10 @@ export default function App() {
       setSelectedAccount(defaultAcc.id);
       setTrades(prev => prev.map(t => t.accountId === accountId ? { ...t, accountId: defaultAcc.id } : t));
       triggerStatusMessage('Last account deleted. Default Primary Account has been created.');
+      
+      // Sync to Supabase in real-time
+      deleteAccountFromSupabase(accountId).catch(e => console.error('Supabase delete error', e));
+      saveAccountToSupabase(defaultAcc, user?.id || undefined).catch(e => console.error('Supabase save error', e));
       return;
     }
     
@@ -160,6 +267,8 @@ export default function App() {
       setSelectedAccount('all');
     }
     triggerStatusMessage('Account deleted and associated trades unlinked.');
+    // Sync to Supabase in real-time
+    deleteAccountFromSupabase(accountId).catch(e => console.error('Supabase delete error', e));
   };
 
   // Apply light/dark class on root
@@ -279,7 +388,7 @@ export default function App() {
         chartUrl2: finalChartUrl2 || undefined,
         videoUrl: videoUrl || undefined,
         videoBase64: finalVideoBase64 || undefined,
-        userId: 'demo',
+        userId: user?.id || 'demo',
         accountId: tradeData.accountId,
         createdAt: isEditing ? (tradeToEdit.createdAt || new Date().toISOString()) : new Date().toISOString()
       };
@@ -293,7 +402,7 @@ export default function App() {
       }
       
       // Async sync to Supabase without blocking the UI
-      saveTradeToSupabase(updatedTrade).catch(e => console.error('Supabase sync error', e));
+      saveTradeToSupabase(updatedTrade, user?.id || undefined).catch(e => console.error('Supabase sync error', e));
       
       setTradeToEdit(null); // Reset edit state
     } catch (err: any) {
@@ -372,9 +481,27 @@ export default function App() {
         setCurrentTab={setCurrentTab} 
         theme={theme} 
         setTheme={setTheme}
-        user={null}
-        onSignIn={() => {}}
-        onSignOut={() => {}}
+        user={user}
+        onSignIn={() => setIsAuthOpen(true)}
+        onSignOut={async () => {
+          await signOutUser();
+          setUser(null);
+          triggerStatusMessage('با موفقیت از حساب کاربری خود خارج شدید (Signed Out).');
+          // Reload local DB
+          setTrades([]);
+          setAccounts([
+            { id: 'acc-live', name: 'Live Account', type: 'LIVE', balance: 10000, currency: 'USD', isArchived: false, createdAt: new Date().toISOString() },
+            { id: 'acc-demo', name: 'Demo Account', type: 'DEMO', balance: 50000, currency: 'USD', isArchived: false, createdAt: new Date().toISOString() }
+          ]);
+          const dbTrades = await getLocalTrades();
+          if (dbTrades !== null && dbTrades.length > 0) {
+            setTrades(dbTrades);
+          }
+          const dbAccounts = await getLocalAccounts();
+          if (dbAccounts !== null && dbAccounts.length > 0) {
+            setAccounts(dbAccounts);
+          }
+        }}
       />
 
       {/* Main Container */}
@@ -521,12 +648,23 @@ export default function App() {
         <DatabaseStatusModal 
           onClose={() => setIsDbStatusOpen(false)}
           tradesCount={trades.length}
-          userEmail={null}
+          userEmail={user?.email || null}
+          userId={user?.id || null}
           trades={trades}
           accounts={accounts}
           onSyncSuccess={(remoteTrades, remoteAccounts) => {
             if (remoteTrades && remoteTrades.length > 0) setTrades(remoteTrades);
             if (remoteAccounts && remoteAccounts.length > 0) setAccounts(remoteAccounts);
+          }}
+        />
+      )}
+
+      {isAuthOpen && (
+        <AuthModal 
+          onClose={() => setIsAuthOpen(false)}
+          onAuthSuccess={(u) => {
+            setUser(u);
+            triggerStatusMessage(`خوش آمدید، ${u.displayName || u.email}! اطلاعات شما با سرور ابری همگام‌سازی شد.`);
           }}
         />
       )}

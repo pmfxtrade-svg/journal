@@ -116,7 +116,7 @@ export const initAuth = (
 // SUPABASE TRADES & ACCOUNTS DB SYNC FUNCTIONS
 // ============================================================================
 
-export function tradeToSupabaseRow(t: any) {
+export function tradeToSupabaseRow(t: any, userId?: string) {
   return {
     id: t.id,
     symbol: t.symbol,
@@ -135,7 +135,7 @@ export function tradeToSupabaseRow(t: any) {
     drive_file_id: t.driveFileId ?? null,
     notes: t.notes ?? null,
     status: t.status,
-    user_id: t.userId || 'anon',
+    user_id: userId || t.userId || 'anon',
     account_id: t.accountId ?? null,
     created_at: t.createdAt || new Date().toISOString()
   };
@@ -166,7 +166,7 @@ export function supabaseRowToTrade(row: any): any {
   };
 }
 
-export function accountToSupabaseRow(acc: any) {
+export function accountToSupabaseRow(acc: any, userId?: string) {
   return {
     id: acc.id,
     name: acc.name,
@@ -174,7 +174,7 @@ export function accountToSupabaseRow(acc: any) {
     currency: acc.currency || 'USD',
     is_default: Boolean(acc.isDefault),
     is_archived: Boolean(acc.isArchived),
-    user_id: 'anon'
+    user_id: userId || acc.userId || 'anon'
   };
 }
 
@@ -185,7 +185,8 @@ export function supabaseRowToAccount(row: any): any {
     balance: Number(row.balance || 0),
     currency: row.currency || 'USD',
     isDefault: Boolean(row.is_default),
-    isArchived: Boolean(row.is_archived)
+    isArchived: Boolean(row.is_archived),
+    userId: row.user_id || 'anon'
   };
 }
 
@@ -210,9 +211,15 @@ export async function testSupabaseConnection(): Promise<{ success: boolean; mess
 /**
  * Fetch all trades from Supabase
  */
-export async function fetchTradesFromSupabase(): Promise<any[]> {
+export async function fetchTradesFromSupabase(userId?: string): Promise<any[]> {
   try {
-    const { data, error } = await supabase.from('trades').select('*').order('date', { ascending: false });
+    let query = supabase.from('trades').select('*');
+    if (userId) {
+      query = query.eq('user_id', userId);
+    } else {
+      query = query.eq('user_id', 'anon');
+    }
+    const { data, error } = await query.order('date', { ascending: false });
     if (error) {
       console.error('Error fetching trades from Supabase:', error);
       return [];
@@ -228,9 +235,9 @@ export async function fetchTradesFromSupabase(): Promise<any[]> {
 /**
  * Save or update a single trade in Supabase
  */
-export async function saveTradeToSupabase(trade: any): Promise<boolean> {
+export async function saveTradeToSupabase(trade: any, userId?: string): Promise<boolean> {
   try {
-    const row = tradeToSupabaseRow(trade);
+    const row = tradeToSupabaseRow(trade, userId);
     const { error } = await supabase.from('trades').upsert(row, { onConflict: 'id' });
     if (error) {
       console.error('Error saving trade to Supabase:', error);
@@ -263,12 +270,12 @@ export async function deleteTradeFromSupabase(tradeId: string): Promise<boolean>
 /**
  * Sync all local trades to Supabase in batch
  */
-export async function syncAllTradesToSupabase(trades: any[]): Promise<{ success: boolean; count: number; error?: string }> {
+export async function syncAllTradesToSupabase(trades: any[], userId?: string): Promise<{ success: boolean; count: number; error?: string }> {
   try {
     if (trades.length === 0) {
       return { success: true, count: 0 };
     }
-    const rows = trades.map(tradeToSupabaseRow);
+    const rows = trades.map(t => tradeToSupabaseRow(t, userId));
     const { error } = await supabase.from('trades').upsert(rows, { onConflict: 'id' });
     if (error) {
       console.error('Error syncing trades to Supabase:', error);
@@ -284,9 +291,15 @@ export async function syncAllTradesToSupabase(trades: any[]): Promise<{ success:
 /**
  * Fetch all accounts from Supabase
  */
-export async function fetchAccountsFromSupabase(): Promise<any[]> {
+export async function fetchAccountsFromSupabase(userId?: string): Promise<any[]> {
   try {
-    const { data, error } = await supabase.from('accounts').select('*');
+    let query = supabase.from('accounts').select('*');
+    if (userId) {
+      query = query.eq('user_id', userId);
+    } else {
+      query = query.eq('user_id', 'anon');
+    }
+    const { data, error } = await query;
     if (error) {
       console.error('Error fetching accounts from Supabase:', error);
       return [];
@@ -302,12 +315,12 @@ export async function fetchAccountsFromSupabase(): Promise<any[]> {
 /**
  * Sync all local accounts to Supabase in batch
  */
-export async function syncAllAccountsToSupabase(accounts: any[]): Promise<{ success: boolean; count: number; error?: string }> {
+export async function syncAllAccountsToSupabase(accounts: any[], userId?: string): Promise<{ success: boolean; count: number; error?: string }> {
   try {
     if (accounts.length === 0) {
       return { success: true, count: 0 };
     }
-    const rows = accounts.map(accountToSupabaseRow);
+    const rows = accounts.map(a => accountToSupabaseRow(a, userId));
     const { error } = await supabase.from('accounts').upsert(rows, { onConflict: 'id' });
     if (error) {
       console.error('Error syncing accounts to Supabase:', error);
@@ -319,4 +332,40 @@ export async function syncAllAccountsToSupabase(accounts: any[]): Promise<{ succ
     return { success: false, count: 0, error: err.message };
   }
 }
+
+/**
+ * Save or update a single account in Supabase
+ */
+export async function saveAccountToSupabase(account: any, userId?: string): Promise<boolean> {
+  try {
+    const row = accountToSupabaseRow(account, userId);
+    const { error } = await supabase.from('accounts').upsert(row, { onConflict: 'id' });
+    if (error) {
+      console.error('Error saving account to Supabase:', error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error('Exception saving account to Supabase:', err);
+    return false;
+  }
+}
+
+/**
+ * Delete a single account from Supabase
+ */
+export async function deleteAccountFromSupabase(accountId: string): Promise<boolean> {
+  try {
+    const { error } = await supabase.from('accounts').delete().eq('id', accountId);
+    if (error) {
+      console.error('Error deleting account from Supabase:', error);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error('Exception deleting account from Supabase:', err);
+    return false;
+  }
+}
+
 
