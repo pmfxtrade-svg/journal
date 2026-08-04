@@ -188,10 +188,10 @@ export default function TradingHeatmap({ trades, onDayClick }: TradingHeatmapPro
         </div>
 
         {/* Compact Calendar Grid */}
-        <div className="w-full overflow-x-auto pb-1 scrollbar-thin">
-          <div className="min-w-[280px] select-none">
+        <div className="w-full overflow-x-auto py-2 px-1 scrollbar-thin">
+          <div className="min-w-[320px] select-none p-1.5">
             {/* Weekdays row */}
-            <div className="grid grid-cols-8 gap-1.5 mb-2 text-center text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
+            <div className="grid grid-cols-8 gap-1.5 mb-2 text-center text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider">
               <div>S</div>
               <div>M</div>
               <div>T</div>
@@ -252,20 +252,20 @@ export default function TradingHeatmap({ trades, onDayClick }: TradingHeatmapPro
                             onDayClick(details.dateString);
                           }
                         }}
-                        className={`border ${bgClass} aspect-square p-1.5 rounded-lg flex flex-col justify-between transition-all hover:scale-[1.05] relative group ${hasTrades ? 'cursor-pointer hover:border-indigo-500 dark:hover:border-indigo-400' : 'cursor-default'}`}
+                        className={`border ${bgClass} aspect-square p-1.5 rounded-lg flex flex-col justify-between transition-all hover:scale-[1.08] hover:z-10 hover:shadow-md relative group ${hasTrades ? 'cursor-pointer hover:border-indigo-500 dark:hover:border-indigo-400' : 'cursor-default'}`}
                       >
                         {/* Day Number */}
-                        <span className="text-[10px] font-bold text-slate-400 dark:text-zinc-500/80 leading-none">
+                        <span className="text-xs font-bold text-slate-500 dark:text-zinc-400 leading-none">
                           {String(day).padStart(2, '0')}
                         </span>
 
                         {/* Tiny PNL */}
                         {hasTrades ? (
-                          <span className={`text-[9px] tracking-tighter text-right leading-none ${textClass}`}>
+                          <span className={`text-[11px] font-black tracking-tighter text-right leading-none ${textClass}`}>
                             {formatCompactCurrency(details.pnl)}
                           </span>
                         ) : (
-                          <span className="text-[9px] text-slate-300 dark:text-zinc-850 leading-none text-right">
+                          <span className="text-[10px] text-slate-300 dark:text-zinc-850 leading-none text-right">
                             -
                           </span>
                         )}
@@ -294,11 +294,11 @@ export default function TradingHeatmap({ trades, onDayClick }: TradingHeatmapPro
                       : 'bg-slate-50/20 dark:bg-zinc-900/10 border-dashed border-slate-100/50 dark:border-zinc-800/10'
                   }`}>
                     {hasWeekTrades ? (
-                      <span className={`text-[9px] font-bold tracking-tighter text-center leading-none ${weekPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
+                      <span className={`text-[11px] font-black tracking-tighter text-center leading-none ${weekPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                         {formatCompactCurrency(weekPnl)}
                       </span>
                     ) : (
-                      <span className="text-[9px] text-slate-300 dark:text-zinc-850 leading-none text-center">
+                      <span className="text-[10px] text-slate-300 dark:text-zinc-850 leading-none text-center">
                         -
                       </span>
                     )}

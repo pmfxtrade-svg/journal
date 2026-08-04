@@ -87,29 +87,29 @@ export default function MetricCards({ trades }: MetricCardsProps) {
               Goal: &gt; 1.50
             </p>
           </div>
-          {/* Half arc gauge */}
-          <div className="relative w-14 h-10 flex items-center justify-center overflow-hidden">
-            <svg className="w-14 h-14 transform -rotate-90">
+          {/* Circular donut chart */}
+          <div className="relative w-11 h-11 flex items-center justify-center">
+            <svg className="w-11 h-11 transform -rotate-90">
               <circle
-                cx="28"
-                cy="28"
-                r="22"
+                cx="22"
+                cy="22"
+                r="18"
                 className="stroke-slate-100 dark:stroke-zinc-800 fill-none"
                 strokeWidth="4"
               />
               <circle
-                cx="28"
-                cy="28"
-                r="22"
+                cx="22"
+                cy="22"
+                r="18"
                 className="stroke-indigo-500 fill-none transition-all duration-500"
                 strokeWidth="4"
-                strokeDasharray={`${2 * Math.PI * 22}`}
-                strokeDashoffset={`${2 * Math.PI * 22 * (1 - Math.min(profitFactor / 3, 1))}`}
+                strokeDasharray={`${2 * Math.PI * 18}`}
+                strokeDashoffset={`${2 * Math.PI * 18 * (1 - Math.min(profitFactor / 3, 1))}`}
               />
             </svg>
-            <div className="absolute top-4 text-[10px] font-medium text-indigo-500">
-              {profitFactor > 3 ? 'Max' : `${(profitFactor * 33).toFixed(0)}%`}
-            </div>
+            <span className="absolute text-[9px] font-bold text-indigo-500">
+              {profitFactor > 3 ? '3.0+' : profitFactor.toFixed(1)}
+            </span>
           </div>
         </div>
       </div>

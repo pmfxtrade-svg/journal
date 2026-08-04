@@ -166,7 +166,8 @@ export default function AddTradeModal({ onClose, onSave, accounts, tradeToEdit }
     const qtyNum = parseFloat(quantity);
     if (!isNaN(entryNum) && !isNaN(exitNum) && !isNaN(qtyNum)) {
       const diff = exitNum - entryNum;
-      const raw = diff * qtyNum;
+      // Multiply quantity by 100 for CFD/Gold contract multiplier as requested
+      const raw = diff * qtyNum * 100;
       return direction === 'BUY' ? raw : -raw;
     }
     return 0;
@@ -1006,8 +1007,9 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
 
                 {/* Qty / Size */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 mb-1.5 uppercase tracking-wide">
-                    Quantity / Lots
+                  <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 mb-1.5 uppercase tracking-wide flex justify-between items-center">
+                    <span>Quantity / Lots</span>
+                    <span className="text-[10px] text-indigo-500 font-bold normal-case dark:text-indigo-400">× 100 in P&L (ضرب در ۱۰۰)</span>
                   </label>
                   <input
                     type="number"
@@ -1038,9 +1040,46 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
 
                 {/* Exit Price */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 mb-1.5 uppercase tracking-wide">
-                    Exit Price
-                  </label>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wide">
+                      Exit Price
+                    </label>
+                    <div className="flex gap-1">
+                      {entryPrice && (
+                        <button
+                          type="button"
+                          onClick={() => setExitPrice(entryPrice)}
+                          disabled={status === 'OPEN'}
+                          className="text-[9px] bg-slate-500/15 hover:bg-slate-500/25 text-slate-600 dark:text-zinc-400 px-1.5 py-0.5 rounded transition-colors disabled:opacity-40 cursor-pointer font-bold"
+                          title="Set to Entry Price (Break Even)"
+                        >
+                          BE (ورود)
+                        </button>
+                      )}
+                      {stopLoss && (
+                        <button
+                          type="button"
+                          onClick={() => setExitPrice(stopLoss)}
+                          disabled={status === 'OPEN'}
+                          className="text-[9px] bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-400 px-1.5 py-0.5 rounded transition-colors disabled:opacity-40 cursor-pointer font-bold"
+                          title="Set to Stop Loss"
+                        >
+                          SL (حد ضرر)
+                        </button>
+                      )}
+                      {takeProfit && (
+                        <button
+                          type="button"
+                          onClick={() => setExitPrice(takeProfit)}
+                          disabled={status === 'OPEN'}
+                          className="text-[9px] bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600 dark:text-emerald-400 px-1.5 py-0.5 rounded transition-colors disabled:opacity-40 cursor-pointer font-bold"
+                          title="Set to Take Profit"
+                        >
+                          TP (حد سود)
+                        </button>
+                      )}
+                    </div>
+                  </div>
                   <input
                     type="number"
                     step="any"
@@ -1056,9 +1095,32 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {/* Stop Loss */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 mb-1.5 uppercase tracking-wide">
-                    Stop Loss <span className="text-[9px] text-slate-400 normal-case">(Optional)</span>
-                  </label>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wide">
+                      Stop Loss <span className="text-[9px] text-slate-400 normal-case font-normal">(Optional)</span>
+                    </label>
+                    {!isNaN(parseFloat(entryPrice)) && parseFloat(entryPrice) > 0 && (
+                      <div className="flex gap-1">
+                        {[0.5, 1, 2].map((pct) => {
+                          const entryNum = parseFloat(entryPrice);
+                          const val = direction === 'BUY' 
+                            ? entryNum * (1 - pct / 100) 
+                            : entryNum * (1 + pct / 100);
+                          return (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => setStopLoss(val.toFixed(4))}
+                              className="text-[9px] bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 px-1 py-0.5 rounded transition-colors cursor-pointer font-bold"
+                              title={`Set SL to ${pct}% below/above Entry`}
+                            >
+                              {pct}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <input
                     type="number"
                     step="any"
@@ -1071,9 +1133,32 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
 
                 {/* Take Profit */}
                 <div>
-                  <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 mb-1.5 uppercase tracking-wide">
-                    Take Profit <span className="text-[9px] text-slate-400 normal-case">(Optional)</span>
-                  </label>
+                  <div className="flex justify-between items-center mb-1.5">
+                    <label className="block text-xs font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wide">
+                      Take Profit <span className="text-[9px] text-slate-400 normal-case font-normal">(Optional)</span>
+                    </label>
+                    {!isNaN(parseFloat(entryPrice)) && parseFloat(entryPrice) > 0 && (
+                      <div className="flex gap-1">
+                        {[1, 2, 3].map((pct) => {
+                          const entryNum = parseFloat(entryPrice);
+                          const val = direction === 'BUY' 
+                            ? entryNum * (1 + pct / 100) 
+                            : entryNum * (1 - pct / 100);
+                          return (
+                            <button
+                              key={pct}
+                              type="button"
+                              onClick={() => setTakeProfit(val.toFixed(4))}
+                              className="text-[9px] bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 px-1 py-0.5 rounded transition-colors cursor-pointer font-bold"
+                              title={`Set TP to ${pct}% above/below Entry`}
+                            >
+                              {pct}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
                   <input
                     type="number"
                     step="any"

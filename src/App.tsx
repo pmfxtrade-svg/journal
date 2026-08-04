@@ -472,6 +472,10 @@ export default function App() {
     return true;
   });
 
+  const currentBalance = selectedAccount !== 'all' 
+    ? (accounts.find(a => a.id === selectedAccount)?.balance || 0) 
+    : accounts.filter(a => !a.isArchived).reduce((sum, a) => sum + a.balance, 0);
+
   return (
     <div id="zella-journal-root" className="min-h-screen flex bg-slate-50 dark:bg-zinc-950 text-slate-800 dark:text-zinc-50 font-sans transition-colors duration-200">
       
@@ -544,7 +548,7 @@ export default function App() {
                 <div className="lg:col-span-7 flex flex-col">
                   <ChartsSection 
                     trades={filteredTradesForDashboard} 
-                    initialBalance={selectedAccount !== 'all' ? accounts.find(a => a.id === selectedAccount)?.balance : accounts.filter(a => !a.isArchived).reduce((sum, a) => sum + a.balance, 0)} 
+                    initialBalance={currentBalance} 
                     onSelectTrade={(trade) => setSelectedDetailTrade(trade)}
                   />
                 </div>
@@ -560,7 +564,7 @@ export default function App() {
 
               {/* Middle Section: Risk and Discipline Alerts */}
               <div className="w-full">
-                <RiskAndAlerts trades={filteredTradesForDashboard} />
+                <RiskAndAlerts trades={filteredTradesForDashboard} activeBalance={currentBalance} />
               </div>
 
               {/* Bottom Section: Full Width Trades Table & Journal */}
