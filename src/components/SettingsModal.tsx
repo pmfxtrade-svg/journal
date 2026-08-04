@@ -283,27 +283,27 @@ export default function SettingsModal({ onClose, trades, accounts, onRestore }: 
             id="tab-btn-backup"
             type="button"
             onClick={() => setActiveTab('backup')}
-            className={`py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            className={`py-2 text-[10px] sm:text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'backup'
                 ? 'bg-white dark:bg-zinc-850 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
           >
             <FileJson className="w-4 h-4" />
-            <span>پشتیبان‌گیری و بازیابی (JSON Backup)</span>
+            <span>پشتیبان‌گیری (JSON Backup)</span>
           </button>
           <button
             id="tab-btn-media"
             type="button"
             onClick={() => setActiveTab('media')}
-            className={`py-2 text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+            className={`py-2 text-[10px] sm:text-xs font-extrabold rounded-lg transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
               activeTab === 'media'
                 ? 'bg-white dark:bg-zinc-850 text-indigo-600 dark:text-indigo-400 shadow-sm'
                 : 'text-slate-500 dark:text-zinc-400 hover:text-slate-800 dark:hover:text-zinc-200'
             }`}
           >
             <FolderOpen className="w-4 h-4" />
-            <span>پوشه محلی سیستم (Local Media)</span>
+            <span>رسانه محلی (Local Folder)</span>
           </button>
         </div>
 

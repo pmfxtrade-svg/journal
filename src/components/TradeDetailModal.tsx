@@ -226,7 +226,7 @@ Please review my entry/exit timing, risk-to-reward ratio, and recommend actionab
                         1. Entry Screenshot
                       </div>
                       <div className="flex-1 min-h-0 h-full w-full">
-                        <ZoomableImage src={trade.chartUrl} alt="Entry Technical Chart Detail" />
+                        <ZoomableImage src={trade.chartUrl} alt="Entry Technical Chart Detail" localBackupId={trade.id} />
                       </div>
                     </div>
                   )}
@@ -237,7 +237,7 @@ Please review my entry/exit timing, risk-to-reward ratio, and recommend actionab
                         2. Exit / Result Screenshot
                       </div>
                       <div className="flex-1 min-h-0 h-full w-full">
-                        <ZoomableImage src={trade.chartUrl2} alt="Exit/Result Technical Chart Detail" />
+                        <ZoomableImage src={trade.chartUrl2} alt="Exit/Result Technical Chart Detail" localBackupId={`${trade.id}-2`} />
                       </div>
                     </div>
                   )}

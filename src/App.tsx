@@ -327,6 +327,7 @@ export default function App() {
       // Image 1 Saving/Updating
       if (base64Image) {
         if (base64Image.startsWith('data:image')) {
+          // Always save locally in IndexedDB!
           await saveLocalImage(tradeId, base64Image);
           finalChartUrl = `local-img:${tradeId}`;
         } else {
@@ -342,6 +343,7 @@ export default function App() {
       // Image 2 Saving/Updating
       if (base64Image2) {
         if (base64Image2.startsWith('data:image')) {
+          // Always save locally in IndexedDB!
           await saveLocalImage(`${tradeId}-2`, base64Image2);
           finalChartUrl2 = `local-img:${tradeId}-2`;
         } else {

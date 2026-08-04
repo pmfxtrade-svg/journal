@@ -515,8 +515,8 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   
                   {/* Image Slot 1 */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">Image 1 (Entry Chart)</span>
+                  <div className="space-y-1.5 text-right" dir="rtl">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">تصویر ۱ (نمودار ورود)</span>
                     <div 
                       onDragOver={(e) => { e.preventDefault(); setIsDragOver1(true); }}
                       onDragLeave={() => setIsDragOver1(false)}
@@ -549,7 +549,7 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                       />
 
                       {uploadedImageBase64 ? (
-                        <div className="flex flex-col items-center gap-1.5">
+                        <div className="flex flex-col items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <div className="relative w-28 h-18 border border-emerald-500/30 rounded-lg overflow-hidden shadow-sm">
                             <SafeImage src={uploadedImageBase64} alt="Chart 1 preview" className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
@@ -559,29 +559,50 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                           <p className="text-[9px] text-slate-400 font-bold truncate max-w-[120px]">{fileName}</p>
                           <button 
                             type="button" 
-                            onClick={(e) => { e.stopPropagation(); setUploadedImageBase64(null); }}
+                            onClick={(e) => { e.stopPropagation(); setUploadedImageBase64(null); setFileName(''); }}
                             className="text-[9px] font-bold text-red-500 hover:underline cursor-pointer"
                           >
-                            Remove
+                            حذف تصویر (Remove)
                           </button>
                         </div>
                       ) : (
                         <div className="space-y-1 py-1 flex flex-col items-center">
                           <Upload className="w-4 h-4 text-slate-400" />
-                          <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">Drop or Click to upload</p>
+                          <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">آپلود یا رها کردن فایل</p>
                           <p className="text-[9px] text-slate-400">PNG / JPG</p>
                         </div>
                       )}
                     </div>
+                    {/* Link Option Input for Image 1 */}
+                    <div className="space-y-1 mt-2">
+                      <input
+                        type="url"
+                        placeholder="آدرس اینترنتی تصویر ۱ را اینجا وارد کنید (مثلا: https://...)"
+                        value={(uploadedImageBase64 && !uploadedImageBase64.startsWith('data:') && !uploadedImageBase64.startsWith('local-img:') && !uploadedImageBase64.startsWith('local-file:')) ? uploadedImageBase64 : ''}
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          if (val) {
+                            setUploadedImageBase64(val);
+                            setFileName('لینک تصویر وب');
+                          } else {
+                            setUploadedImageBase64(null);
+                            setFileName('');
+                          }
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full text-[10px] px-2.5 py-1.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-750 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-left font-mono"
+                        dir="ltr"
+                      />
+                    </div>
                     {/* Local Link Button for Image 1 */}
-                    <div className="mt-2 flex items-center justify-center">
+                    <div className="mt-1 flex items-center justify-center">
                       <button
                         type="button"
-                        onClick={() => localImageLinkInputRef1.current?.click()}
+                        onClick={(e) => { e.stopPropagation(); localImageLinkInputRef1.current?.click(); }}
                         className="flex items-center gap-1 text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-bold"
                       >
                         <FolderOpen className="w-3 h-3" />
-                        <span>Link local file...</span>
+                        <span>انتخاب فایل آفلاین سیستم...</span>
                       </button>
                       <input
                         type="file"
@@ -600,8 +621,8 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                   </div>
 
                   {/* Image Slot 2 */}
-                  <div className="space-y-1.5">
-                    <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">Image 2 (Exit / Result Chart)</span>
+                  <div className="space-y-1.5 text-right" dir="rtl">
+                    <span className="text-[11px] font-bold text-slate-500 dark:text-zinc-400">تصویر ۲ (نمودار خروج / نتیجه)</span>
                     <div 
                       onDragOver={(e) => { e.preventDefault(); setIsDragOver2(true); }}
                       onDragLeave={() => setIsDragOver2(false)}
@@ -634,7 +655,7 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                       />
 
                       {uploadedImageBase64_2 ? (
-                        <div className="flex flex-col items-center gap-1.5">
+                        <div className="flex flex-col items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           <div className="relative w-28 h-18 border border-emerald-500/30 rounded-lg overflow-hidden shadow-sm">
                             <SafeImage src={uploadedImageBase64_2} alt="Chart 2 preview" className="w-full h-full object-cover" />
                             <div className="absolute inset-0 bg-black/30 flex items-center justify-center">
@@ -644,29 +665,50 @@ Please ensure that exitPrice is set to 0 if the position is still OPEN, and is a
                           <p className="text-[9px] text-slate-400 font-bold truncate max-w-[120px]">{fileName2}</p>
                           <button 
                             type="button" 
-                            onClick={(e) => { e.stopPropagation(); setUploadedImageBase64_2(null); }}
+                            onClick={(e) => { e.stopPropagation(); setUploadedImageBase64_2(null); setFileName2(''); }}
                             className="text-[9px] font-bold text-red-500 hover:underline cursor-pointer"
                           >
-                            Remove
+                            حذف تصویر (Remove)
                           </button>
                         </div>
                       ) : (
                         <div className="space-y-1 py-1 flex flex-col items-center">
                           <Upload className="w-4 h-4 text-slate-400" />
-                          <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">Drop or Click to upload</p>
+                          <p className="text-[11px] font-bold text-slate-600 dark:text-zinc-300">آپلود یا رها کردن فایل</p>
                           <p className="text-[9px] text-slate-400">PNG / JPG</p>
                         </div>
                       )}
                     </div>
+                    {/* Link Option Input for Image 2 */}
+                    <div className="space-y-1 mt-2">
+                      <input
+                        type="url"
+                        placeholder="آدرس اینترنتی تصویر ۲ را اینجا وارد کنید (مثلا: https://...)"
+                        value={(uploadedImageBase64_2 && !uploadedImageBase64_2.startsWith('data:') && !uploadedImageBase64_2.startsWith('local-img:') && !uploadedImageBase64_2.startsWith('local-file:')) ? uploadedImageBase64_2 : ''}
+                        onChange={(e) => {
+                          const val = e.target.value.trim();
+                          if (val) {
+                            setUploadedImageBase64_2(val);
+                            setFileName2('لینک تصویر وب');
+                          } else {
+                            setUploadedImageBase64_2(null);
+                            setFileName2('');
+                          }
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="w-full text-[10px] px-2.5 py-1.5 bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-750 rounded-lg text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-left font-mono"
+                        dir="ltr"
+                      />
+                    </div>
                     {/* Local Link Button for Image 2 */}
-                    <div className="mt-2 flex items-center justify-center">
+                    <div className="mt-1 flex items-center justify-center">
                       <button
                         type="button"
-                        onClick={() => localImageLinkInputRef2.current?.click()}
+                        onClick={(e) => { e.stopPropagation(); localImageLinkInputRef2.current?.click(); }}
                         className="flex items-center gap-1 text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-bold"
                       >
                         <FolderOpen className="w-3 h-3" />
-                        <span>Link local file...</span>
+                        <span>انتخاب فایل آفلاین سیستم...</span>
                       </button>
                       <input
                         type="file"

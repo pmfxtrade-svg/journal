@@ -7,9 +7,10 @@ interface SafeImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   alt?: string;
   className?: string;
   fallbackText?: string;
+  localBackupId?: string;
 }
 
-export default function SafeImage({ src, fallbackText = 'No chart image', ...props }: SafeImageProps) {
+export default function SafeImage({ src, fallbackText = 'No chart image', localBackupId, ...props }: SafeImageProps) {
   const [resolvedSrc, setResolvedSrc] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLocal, setIsLocal] = useState(false);
@@ -24,58 +25,80 @@ export default function SafeImage({ src, fallbackText = 'No chart image', ...pro
       return;
     }
 
-    if (src.startsWith('local-img:')) {
-      const key = src.replace('local-img:', '');
-      setIsLocal(true);
-      setIsLoading(true);
-      getLocalImage(key)
-        .then((base64) => {
-          setResolvedSrc(base64);
-        })
-        .catch((err) => {
-          console.error("Failed to load local image:", err);
-          setResolvedSrc(null);
-        })
-        .finally(() => {
-          setIsLoading(false);
-        });
-    } else if (src.startsWith('local-file://')) {
-      const fileName = src.replace('local-file://', '');
-      setIsLocal(true);
-      setIsLoading(true);
-      setNeedsPermission(false);
-      getVideoDirectoryHandle()
-        .then(async (handle) => {
-          if (handle) {
-            setDirHandle(handle);
-            try {
-              const queryResult = await handle.queryPermission({ mode: 'read' });
-              if (queryResult === 'granted') {
-                const fileHandle = await handle.getFileHandle(fileName);
-                const file = await fileHandle.getFile();
-                const url = URL.createObjectURL(file);
-                setResolvedSrc(url);
-              } else if (queryResult === 'prompt') {
-                setNeedsPermission(true);
-              } else {
-                console.warn("Permission denied for media directory");
+    const resolveOriginalSrc = () => {
+      if (src.startsWith('local-img:')) {
+        const key = src.replace('local-img:', '');
+        setIsLocal(true);
+        setIsLoading(true);
+        getLocalImage(key)
+          .then((base64) => {
+            setResolvedSrc(base64);
+          })
+          .catch((err) => {
+            console.error("Failed to load local image:", err);
+            setResolvedSrc(null);
+          })
+          .finally(() => {
+            setIsLoading(false);
+          });
+      } else if (src.startsWith('local-file://')) {
+        const fileName = src.replace('local-file://', '');
+        setIsLocal(true);
+        setIsLoading(true);
+        setNeedsPermission(false);
+        getVideoDirectoryHandle()
+          .then(async (handle) => {
+            if (handle) {
+              setDirHandle(handle);
+              try {
+                const queryResult = await handle.queryPermission({ mode: 'read' });
+                if (queryResult === 'granted') {
+                  const fileHandle = await handle.getFileHandle(fileName);
+                  const file = await fileHandle.getFile();
+                  const url = URL.createObjectURL(file);
+                  setResolvedSrc(url);
+                } else if (queryResult === 'prompt') {
+                  setNeedsPermission(true);
+                } else {
+                  console.warn("Permission denied for media directory");
+                  setResolvedSrc(null);
+                }
+              } catch (err) {
+                console.error("Error matching local file image inside directory handle:", err);
                 setResolvedSrc(null);
               }
-            } catch (err) {
-              console.error("Error matching local file image inside directory handle:", err);
-              setResolvedSrc(null);
             }
+          })
+          .finally(() => {
+            setIsLoading(false);
+          });
+      } else {
+        setResolvedSrc(src);
+        setIsLocal(false);
+        setIsLoading(false);
+      }
+    };
+
+    if (localBackupId) {
+      setIsLoading(true);
+      getLocalImage(localBackupId)
+        .then((base64) => {
+          if (base64) {
+            setResolvedSrc(base64);
+            setIsLocal(true);
+            setIsLoading(false);
+          } else {
+            resolveOriginalSrc();
           }
         })
-        .finally(() => {
-          setIsLoading(false);
+        .catch((err) => {
+          console.error("Failed to load local backup image:", err);
+          resolveOriginalSrc();
         });
     } else {
-      setResolvedSrc(src);
-      setIsLocal(false);
-      setIsLoading(false);
+      resolveOriginalSrc();
     }
-  }, [src]);
+  }, [src, localBackupId]);
 
   const handleRequestPermission = async () => {
     if (!dirHandle || !src) return;

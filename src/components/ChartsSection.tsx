@@ -161,12 +161,12 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
   return (
     <div id="charts-container" className="h-full flex flex-col">
       <style>{`
-        .recharts-wrapper, .recharts-surface {
+        .recharts-wrapper, .recharts-surface, .recharts-wrapper *, .recharts-surface *, svg, svg * {
           outline: none !important;
           box-shadow: none !important;
-          -webkit-tap-highlight-color: transparent;
+          -webkit-tap-highlight-color: transparent !important;
         }
-        .recharts-wrapper:focus, .recharts-surface:focus {
+        .recharts-wrapper:focus, .recharts-surface:focus, svg:focus {
           outline: none !important;
           box-shadow: none !important;
         }
@@ -280,10 +280,21 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
                 data={cumulativeData}
                 style={{ cursor: onSelectTrade ? 'pointer' : 'default', outline: 'none' }}
                 onClick={(data: any) => {
-                  if (data && data.activePayload && data.activePayload[0]) {
-                    const payloadObj = data.activePayload[0].payload;
-                    if (payloadObj && payloadObj.trade && onSelectTrade) {
-                      onSelectTrade(payloadObj.trade);
+                  if (data) {
+                    // Try to get from activePayload first
+                    if (data.activePayload && data.activePayload[0]) {
+                      const payloadObj = data.activePayload[0].payload;
+                      if (payloadObj && payloadObj.trade && onSelectTrade) {
+                        onSelectTrade(payloadObj.trade);
+                        return;
+                      }
+                    }
+                    // Fallback to activeTooltipIndex to allow vertical column clicks
+                    if (data.activeTooltipIndex !== undefined && data.activeTooltipIndex !== null) {
+                      const payloadObj = cumulativeData[data.activeTooltipIndex];
+                      if (payloadObj && payloadObj.trade && onSelectTrade) {
+                        onSelectTrade(payloadObj.trade);
+                      }
                     }
                   }
                 }}
@@ -340,23 +351,33 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
                     const isWin = payload.trade.pnl > 0;
                     const dotColor = isWin ? '#10b981' : '#f43f5e';
                     return (
-                      <circle
-                        key={`dot-${payload.trade.id}-${index}`}
-                        cx={cx}
-                        cy={cy}
-                        r={4.5}
-                        fill="#ffffff"
-                        stroke={dotColor}
-                        strokeWidth={2.5}
-                        style={{ cursor: 'pointer', outline: 'none' }}
-                        className="transition-all duration-150 hover:r-6 hover:stroke-width-3 focus:outline-none"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (onSelectTrade) {
-                            onSelectTrade(payload.trade);
-                          }
-                        }}
-                      />
+                      <g key={`dot-group-${payload.trade.id}-${index}`} className="group cursor-pointer">
+                        {/* Larger transparent hit target for easy clicking */}
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={14}
+                          fill="transparent"
+                          style={{ cursor: 'pointer', outline: 'none' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (onSelectTrade) {
+                              onSelectTrade(payload.trade);
+                            }
+                          }}
+                        />
+                        {/* Visible stylish trade dot */}
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={5}
+                          fill="#ffffff"
+                          stroke={dotColor}
+                          strokeWidth={2.5}
+                          style={{ pointerEvents: 'none', outline: 'none' }}
+                          className="transition-all duration-150 group-hover:r-6 group-hover:stroke-width-3"
+                        />
+                      </g>
                     );
                   }}
                 />

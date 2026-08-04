@@ -7,9 +7,10 @@ interface ZoomableImageProps {
   src: string;
   alt: string;
   className?: string;
+  localBackupId?: string;
 }
 
-export default function ZoomableImage({ src, alt, className = '' }: ZoomableImageProps) {
+export default function ZoomableImage({ src, alt, className = '', localBackupId }: ZoomableImageProps) {
   const [scale, setScale] = useState(1);
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
@@ -129,6 +130,7 @@ export default function ZoomableImage({ src, alt, className = '' }: ZoomableImag
             <SafeImage
               src={src}
               alt={alt}
+              localBackupId={localBackupId}
               className="max-w-[95vw] max-h-[90vh] object-contain pointer-events-none rounded-lg"
             />
           </div>
@@ -214,6 +216,7 @@ export default function ZoomableImage({ src, alt, className = '' }: ZoomableImag
           <SafeImage
             src={src}
             alt={alt}
+            localBackupId={localBackupId}
             className={`max-w-full max-h-full object-contain pointer-events-none rounded-md transition-all ${className}`}
           />
         </div>

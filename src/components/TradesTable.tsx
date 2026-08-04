@@ -709,6 +709,7 @@ Please review my entry/exit timing, risk-to-reward ratio, and recommend actionab
                               <SafeImage 
                                 src={trade.chartUrl} 
                                 alt="Entry Chart" 
+                                localBackupId={trade.id}
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                               <span className="absolute bottom-2 left-2 bg-slate-900/60 text-white font-bold text-[8px] px-1 py-0.5 rounded">Entry</span>
@@ -719,6 +720,7 @@ Please review my entry/exit timing, risk-to-reward ratio, and recommend actionab
                               <SafeImage 
                                 src={trade.chartUrl2} 
                                 alt="Exit Chart" 
+                                localBackupId={`${trade.id}-2`}
                                 className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                               <span className="absolute bottom-2 left-2 bg-slate-900/60 text-white font-bold text-[8px] px-1 py-0.5 rounded">Exit</span>
