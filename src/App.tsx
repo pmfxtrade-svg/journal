@@ -472,6 +472,103 @@ export default function App() {
     return true;
   });
 
+  const handleRestoreBackup = async (
+    restoredTrades: Trade[], 
+    restoredAccounts: TradingAccount[], 
+    restoredImages: Record<string, string>,
+    overwrite: boolean
+  ) => {
+    try {
+      if (overwrite) {
+        // Overwrite mode: delete previous images and replace state completely
+        const allCurrentImages = await getAllLocalImages();
+        for (const key of Object.keys(allCurrentImages)) {
+          if (!key.startsWith('__') && !key.endsWith('-video')) {
+            await deleteLocalImage(key);
+          }
+        }
+
+        // Save restored images
+        for (const [key, base64] of Object.entries(restoredImages)) {
+          if (typeof base64 === 'string' && base64.startsWith('data:image/')) {
+            await saveLocalImage(key, base64);
+          }
+        }
+
+        // Save trades and accounts to IndexedDB
+        await saveLocalTrades(restoredTrades);
+        await saveLocalAccounts(restoredAccounts);
+
+        // Update react states
+        setTrades(restoredTrades);
+        setAccounts(restoredAccounts);
+
+        // Sync local storage fallbacks
+        localStorage.setItem('local_journal_trades', JSON.stringify(restoredTrades));
+        localStorage.setItem('trading_accounts', JSON.stringify(restoredAccounts));
+
+        if (user) {
+          for (const t of restoredTrades) {
+            await saveTradeToSupabase(t, user.id);
+          }
+          for (const a of restoredAccounts) {
+            await saveAccountToSupabase(a, user.id);
+          }
+        }
+      } else {
+        // Merge mode: Add missing, do not delete existing
+        for (const [key, base64] of Object.entries(restoredImages)) {
+          if (typeof base64 === 'string' && base64.startsWith('data:image/')) {
+            await saveLocalImage(key, base64);
+          }
+        }
+
+        const mergedTrades = [...trades];
+        const existingTradeIds = new Set(trades.map(t => t.id));
+        restoredTrades.forEach((t) => {
+          if (!existingTradeIds.has(t.id)) {
+            mergedTrades.push(t);
+          }
+        });
+
+        const mergedAccounts = [...accounts];
+        const existingAccountIds = new Set(accounts.map(a => a.id));
+        restoredAccounts.forEach((a) => {
+          if (!existingAccountIds.has(a.id)) {
+            mergedAccounts.push(a);
+          }
+        });
+
+        await saveLocalTrades(mergedTrades);
+        await saveLocalAccounts(mergedAccounts);
+
+        setTrades(mergedTrades);
+        setAccounts(mergedAccounts);
+
+        localStorage.setItem('local_journal_trades', JSON.stringify(mergedTrades));
+        localStorage.setItem('trading_accounts', JSON.stringify(mergedAccounts));
+
+        if (user) {
+          for (const t of restoredTrades) {
+            if (!existingTradeIds.has(t.id)) {
+              await saveTradeToSupabase(t, user.id);
+            }
+          }
+          for (const a of restoredAccounts) {
+            if (!existingAccountIds.has(a.id)) {
+              await saveAccountToSupabase(a, user.id);
+            }
+          }
+        }
+      }
+
+      triggerStatusMessage('اطلاعات پشتیبان با موفقیت بازیابی شد (Backup restored successfully).');
+    } catch (err: any) {
+      console.error("Backup restoration failed:", err);
+      alert("خطا در بازیابی فایل بکاپ: " + err.message);
+    }
+  };
+
   const currentBalance = selectedAccount !== 'all' 
     ? (accounts.find(a => a.id === selectedAccount)?.balance || 0) 
     : accounts.filter(a => !a.isArchived).reduce((sum, a) => sum + a.balance, 0);
@@ -645,6 +742,9 @@ export default function App() {
       {isSettingsOpen && (
         <SettingsModal 
           onClose={() => setIsSettingsOpen(false)}
+          trades={trades}
+          accounts={accounts}
+          onRestore={handleRestoreBackup}
         />
       )}
 

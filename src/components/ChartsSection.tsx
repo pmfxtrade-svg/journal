@@ -29,6 +29,7 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
   let maxDrawdown = 0;
   let maxDrawdownPct = 0;
   let peakProfit = 0;
+  let maxInitialDrawdown = 0;
 
   // Prepended Initial Balance (Point Zero) Node so start point is exactly the initial balance
   const cumulativeData = [
@@ -53,6 +54,12 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
         maxDrawdown = currentDrawdown;
       }
 
+      // Deepest drawdown from initial balance
+      const currentInitialDrawdown = Math.max(0, initialBalance - currentEquity);
+      if (currentInitialDrawdown > maxInitialDrawdown) {
+        maxInitialDrawdown = currentInitialDrawdown;
+      }
+
       const currentProfit = currentEquity - initialBalance;
       if (currentProfit > peakProfit) {
         peakProfit = currentProfit;
@@ -73,6 +80,8 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
   if (peakEquity > 0) {
     maxDrawdownPct = (maxDrawdown / peakEquity) * 100;
   }
+
+  const maxInitialDrawdownPct = initialBalance > 0 ? (maxInitialDrawdown / initialBalance) * 100 : 0;
 
   const netPnl = cumulativeSum;
   const recoveryFactor = maxDrawdown > 0 ? (netPnl / maxDrawdown) : 0;
@@ -151,6 +160,17 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
 
   return (
     <div id="charts-container" className="h-full flex flex-col">
+      <style>{`
+        .recharts-wrapper, .recharts-surface {
+          outline: none !important;
+          box-shadow: none !important;
+          -webkit-tap-highlight-color: transparent;
+        }
+        .recharts-wrapper:focus, .recharts-surface:focus {
+          outline: none !important;
+          box-shadow: none !important;
+        }
+      `}</style>
       {/* Cumulative P&L Area Chart */}
       <div className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-100 dark:border-zinc-800/80 shadow-sm transition-colors flex-1 flex flex-col justify-between">
         <div className="flex items-center justify-between mb-4 text-left">
@@ -164,12 +184,12 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
         </div>
 
         {/* Professional Metrics Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
           {/* Max Drawdown */}
           <div className="bg-slate-50/50 dark:bg-zinc-800/30 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/50 flex flex-col justify-between">
             <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1">
               <TrendingDown className="w-3.5 h-3.5 text-rose-500" />
-              Max Drawdown
+              Max DD (Peak/Trough)
             </span>
             <div className="mt-1.5 flex items-baseline gap-1">
               <span className="text-sm font-extrabold text-slate-900 dark:text-white">
@@ -180,6 +200,23 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
               </span>
             </div>
             <span className="text-[9px] text-slate-400 dark:text-zinc-500 mt-0.5">Peak-to-trough drop</span>
+          </div>
+
+          {/* Max Drawdown from Initial */}
+          <div className="bg-slate-50/50 dark:bg-zinc-800/30 p-3 rounded-xl border border-slate-100 dark:border-zinc-800/50 flex flex-col justify-between">
+            <span className="text-[10px] text-slate-400 dark:text-zinc-400 font-bold uppercase tracking-wider flex items-center gap-1">
+              <TrendingDown className="w-3.5 h-3.5 text-amber-500" />
+              Max DD (from Start)
+            </span>
+            <div className="mt-1.5 flex items-baseline gap-1">
+              <span className="text-sm font-extrabold text-slate-900 dark:text-white">
+                -${maxInitialDrawdown.toLocaleString()}
+              </span>
+              <span className="text-[9px] text-amber-500 font-bold">
+                -{maxInitialDrawdownPct.toFixed(1)}%
+              </span>
+            </div>
+            <span className="text-[9px] text-slate-400 dark:text-zinc-500 mt-0.5">Deepest drop below start</span>
           </div>
 
           {/* Peak Profit */}
@@ -238,10 +275,10 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
         
         <div className="w-full h-[320px] flex-1">
           {cumulativeData.length > 1 ? (
-            <ResponsiveContainer width="100%" height="100%">
+            <ResponsiveContainer width="100%" height="100%" style={{ outline: 'none' }}>
               <AreaChart 
                 data={cumulativeData}
-                style={{ cursor: onSelectTrade ? 'pointer' : 'default' }}
+                style={{ cursor: onSelectTrade ? 'pointer' : 'default', outline: 'none' }}
                 onClick={(data: any) => {
                   if (data && data.activePayload && data.activePayload[0]) {
                     const payloadObj = data.activePayload[0].payload;
@@ -284,6 +321,44 @@ export default function ChartsSection({ trades, initialBalance = 10000, onSelect
                   animationDuration={800}
                   animationEasing="ease-out"
                   activeDot={{ r: 6, strokeWidth: 0, fill: '#6366f1' }}
+                  dot={(props: any) => {
+                    const { cx, cy, payload, index } = props;
+                    if (!payload || payload.date === 'Start' || !payload.trade) {
+                      return (
+                        <circle
+                          key={`dot-start`}
+                          cx={cx}
+                          cy={cy}
+                          r={3}
+                          fill="#6366f1"
+                          stroke="#ffffff"
+                          strokeWidth={1}
+                          opacity={0.6}
+                        />
+                      );
+                    }
+                    const isWin = payload.trade.pnl > 0;
+                    const dotColor = isWin ? '#10b981' : '#f43f5e';
+                    return (
+                      <circle
+                        key={`dot-${payload.trade.id}-${index}`}
+                        cx={cx}
+                        cy={cy}
+                        r={4.5}
+                        fill="#ffffff"
+                        stroke={dotColor}
+                        strokeWidth={2.5}
+                        style={{ cursor: 'pointer', outline: 'none' }}
+                        className="transition-all duration-150 hover:r-6 hover:stroke-width-3 focus:outline-none"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (onSelectTrade) {
+                            onSelectTrade(payload.trade);
+                          }
+                        }}
+                      />
+                    );
+                  }}
                 />
               </AreaChart>
             </ResponsiveContainer>

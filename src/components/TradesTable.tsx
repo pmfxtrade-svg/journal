@@ -11,7 +11,15 @@ import {
   BookOpen,
   Copy,
   Sparkles,
-  Edit
+  Edit,
+  Search,
+  SlidersHorizontal,
+  X,
+  Filter,
+  Calendar,
+  DollarSign,
+  TrendingUp,
+  TrendingDown
 } from 'lucide-react';
 import { Trade } from '../types';
 import SafeImage from './SafeImage';
@@ -30,8 +38,129 @@ export default function TradesTable({ trades, onDeleteTrade, onEditTrade, accoun
   const [selectedDetailTrade, setSelectedDetailTrade] = useState<Trade | null>(null);
   const [copiedState, setCopiedState] = useState<Record<string, 'ChatGPT' | 'Claude' | 'Gemini' | null>>({});
 
+  // Search & filter states
+  const [searchQuery, setSearchQuery] = useState('');
+  const [dateRange, setDateRange] = useState<'all' | '7' | '30' | '90' | 'custom'>('all');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [outcome, setOutcome] = useState<'all' | 'profit' | 'loss'>('all');
+  const [direction, setDirection] = useState<'all' | 'buy' | 'sell'>('all');
+  const [minPnl, setMinPnl] = useState('');
+  const [maxPnl, setMaxPnl] = useState('');
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const handleResetFilters = () => {
+    setSearchQuery('');
+    setDateRange('all');
+    setStartDate('');
+    setEndDate('');
+    setOutcome('all');
+    setDirection('all');
+    setMinPnl('');
+    setMaxPnl('');
+    setMinPrice('');
+    setMaxPrice('');
+  };
+
+  const hasActiveFilters = 
+    searchQuery !== '' ||
+    dateRange !== 'all' ||
+    outcome !== 'all' ||
+    direction !== 'all' ||
+    minPnl !== '' ||
+    maxPnl !== '' ||
+    minPrice !== '' ||
+    maxPrice !== '';
+
   // We only show CLOSED trades as requested ("Open Positions" is removed)
-  const filteredTrades = trades.filter((t) => t.status === 'CLOSED');
+  const baseClosedTrades = trades.filter((t) => t.status === 'CLOSED');
+
+  // Filter trades based on user parameters
+  const filteredTrades = baseClosedTrades.filter((t) => {
+    // 1. Search Query (Symbol, notes, direction, account name)
+    if (searchQuery) {
+      const q = searchQuery.toLowerCase();
+      const symbolMatch = t.symbol.toLowerCase().includes(q);
+      const notesMatch = t.notes ? t.notes.toLowerCase().includes(q) : false;
+      const directionMatch = t.direction.toLowerCase().includes(q) || (t.direction === 'BUY' ? 'long' : 'short').includes(q);
+      
+      const accName = accounts.find(a => a.id === t.accountId)?.name || '';
+      const accountMatch = accName.toLowerCase().includes(q);
+
+      if (!symbolMatch && !notesMatch && !directionMatch && !accountMatch) {
+        return false;
+      }
+    }
+
+    // 2. Date Range Filter
+    if (dateRange !== 'all') {
+      const tDate = new Date(t.date);
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      tDate.setHours(0, 0, 0, 0);
+
+      if (dateRange === '7') {
+        const sevenDaysAgo = new Date(today);
+        sevenDaysAgo.setDate(today.getDate() - 7);
+        if (tDate < sevenDaysAgo) return false;
+      } else if (dateRange === '30') {
+        const thirtyDaysAgo = new Date(today);
+        thirtyDaysAgo.setDate(today.getDate() - 30);
+        if (tDate < thirtyDaysAgo) return false;
+      } else if (dateRange === '90') {
+        const ninetyDaysAgo = new Date(today);
+        ninetyDaysAgo.setDate(today.getDate() - 90);
+        if (tDate < ninetyDaysAgo) return false;
+      } else if (dateRange === 'custom') {
+        if (startDate) {
+          const sDate = new Date(startDate);
+          sDate.setHours(0, 0, 0, 0);
+          if (tDate < sDate) return false;
+        }
+        if (endDate) {
+          const eDate = new Date(endDate);
+          eDate.setHours(0, 0, 0, 0);
+          if (tDate > eDate) return false;
+        }
+      }
+    }
+
+    // 3. Outcome (Profit vs Loss)
+    if (outcome !== 'all') {
+      if (outcome === 'profit' && t.pnl < 0) return false;
+      if (outcome === 'loss' && t.pnl >= 0) return false;
+    }
+
+    // 4. Direction (Buy vs Sell)
+    if (direction !== 'all') {
+      if (direction === 'buy' && t.direction !== 'BUY') return false;
+      if (direction === 'sell' && t.direction !== 'SELL') return false;
+    }
+
+    // 5. Min/Max P&L
+    if (minPnl !== '') {
+      const val = parseFloat(minPnl);
+      if (!isNaN(val) && t.pnl < val) return false;
+    }
+    if (maxPnl !== '') {
+      const val = parseFloat(maxPnl);
+      if (!isNaN(val) && t.pnl > val) return false;
+    }
+
+    // 6. Min/Max Price
+    if (minPrice !== '') {
+      const val = parseFloat(minPrice);
+      if (!isNaN(val) && t.entryPrice < val) return false;
+    }
+    if (maxPrice !== '') {
+      const val = parseFloat(maxPrice);
+      if (!isNaN(val) && t.entryPrice > val) return false;
+    }
+
+    return true;
+  });
 
   // Sort trades so latest are at the top
   const sortedTrades = [...filteredTrades].sort(
@@ -138,6 +267,198 @@ Please review my entry/exit timing, risk-to-reward ratio, and recommend actionab
             <LayoutGrid className="w-4 h-4" />
           </button>
         </div>
+      </div>
+
+      {/* Real-time Search and Advanced Filtering Section */}
+      <div className="border-b border-slate-100 dark:border-zinc-800 bg-slate-50/50 dark:bg-zinc-900/50 p-4 transition-all">
+        <div className="flex flex-col lg:flex-row gap-3 items-stretch lg:items-center justify-between">
+          
+          {/* Real-time Search Input */}
+          <div className="relative flex-1 max-w-lg">
+            <span className="absolute inset-y-0 left-3 flex items-center pointer-events-none text-slate-400 dark:text-zinc-500">
+              <Search className="w-4 h-4" />
+            </span>
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="جستجوی نماد، یادداشت، جهت یا حساب... (Search symbol, notes, etc)"
+              dir="rtl"
+              className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 placeholder-slate-400 dark:placeholder-zinc-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/25 focus:border-indigo-500 transition-all text-right"
+            />
+            {searchQuery && (
+              <button
+                onClick={() => setSearchQuery('')}
+                className="absolute inset-y-0 right-3 flex items-center text-slate-400 hover:text-slate-600 dark:hover:text-zinc-300"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          {/* Quick Date Filters and Control Buttons */}
+          <div className="flex flex-wrap items-center gap-2">
+            
+            {/* Quick Date Select */}
+            <div className="flex items-center gap-1.5 bg-white dark:bg-zinc-850 border border-slate-200 dark:border-zinc-700 px-3 py-1.5 rounded-xl text-xs text-slate-600 dark:text-zinc-300">
+              <Calendar className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500" />
+              <select
+                value={dateRange}
+                onChange={(e: any) => setDateRange(e.target.value)}
+                className="bg-transparent border-none outline-none font-semibold cursor-pointer text-xs text-slate-700 dark:text-zinc-200"
+                dir="rtl"
+              >
+                <option value="all">همه زمان‌ها (All Time)</option>
+                <option value="7">۷ روز اخیر (7 Days)</option>
+                <option value="30">۳۰ روز اخیر (30 Days)</option>
+                <option value="90">۹۰ روز اخیر (90 Days)</option>
+                <option value="custom">بازه دلخواه... (Custom)</option>
+              </select>
+            </div>
+
+            {/* Advanced Filters Toggle */}
+            <button
+              onClick={() => setShowAdvanced(!showAdvanced)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer select-none active:scale-95 ${
+                showAdvanced || hasActiveFilters
+                  ? 'bg-indigo-50 dark:bg-indigo-950/30 border-indigo-200 dark:border-indigo-800 text-indigo-600 dark:text-indigo-400'
+                  : 'bg-white dark:bg-zinc-850 border-slate-200 dark:border-zinc-700 text-slate-600 dark:text-zinc-300 hover:bg-slate-55/40'
+              }`}
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>فیلترهای پیشرفته (Filters)</span>
+              {hasActiveFilters && (
+                <span className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse" />
+              )}
+            </button>
+
+            {/* Clear All Filters */}
+            {hasActiveFilters && (
+              <button
+                onClick={handleResetFilters}
+                className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-rose-500 bg-rose-50 dark:bg-rose-950/20 hover:bg-rose-100 dark:hover:bg-rose-950/40 transition-all cursor-pointer select-none"
+                title="Reset Filters"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>پاک کردن فیلترها</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Advanced Filters Drawer */}
+        {showAdvanced && (
+          <div className="mt-4 pt-4 border-t border-slate-100 dark:border-zinc-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" dir="rtl">
+            
+            {/* Filter Outcome */}
+            <div className="space-y-1.5 text-right">
+              <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">وضعیت ترید (Outcome)</label>
+              <div className="flex rounded-xl bg-slate-100 dark:bg-zinc-800 p-1">
+                {(['all', 'profit', 'loss'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    onClick={() => setOutcome(opt)}
+                    className={`flex-1 py-1 text-center rounded-lg text-xs font-bold transition-all cursor-pointer select-none ${
+                      outcome === opt
+                        ? 'bg-white dark:bg-zinc-700 text-slate-800 dark:text-zinc-100 shadow-sm'
+                        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt === 'all' ? 'همه' : opt === 'profit' ? 'فقط سود' : 'فقط ضرر'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Filter Direction */}
+            <div className="space-y-1.5 text-right">
+              <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">جهت معامله (Direction)</label>
+              <div className="flex rounded-xl bg-slate-100 dark:bg-zinc-800 p-1">
+                {(['all', 'buy', 'sell'] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    onClick={() => setDirection(opt)}
+                    className={`flex-1 py-1 text-center rounded-lg text-xs font-bold transition-all cursor-pointer select-none ${
+                      direction === opt
+                        ? 'bg-white dark:bg-zinc-700 text-slate-800 dark:text-zinc-100 shadow-sm'
+                        : 'text-slate-500 dark:text-zinc-400 hover:text-slate-700 dark:hover:text-zinc-200'
+                    }`}
+                  >
+                    {opt === 'all' ? 'همه' : opt === 'buy' ? 'خرید (BUY)' : 'فروش (SELL)'}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Filter PnL Range */}
+            <div className="space-y-1.5 text-right">
+              <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">محدوده سود/زیان (P&L Range)</label>
+              <div className="flex gap-2 items-center">
+                <input
+                  type="number"
+                  placeholder="حداقل (Min)"
+                  value={minPnl}
+                  onChange={(e) => setMinPnl(e.target.value)}
+                  className="w-full text-center px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                <span className="text-slate-300 dark:text-zinc-750 font-bold">تا</span>
+                <input
+                  type="number"
+                  placeholder="حداکثر (Max)"
+                  value={maxPnl}
+                  onChange={(e) => setMaxPnl(e.target.value)}
+                  className="w-full text-center px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            {/* Filter Entry Price Range */}
+            <div className="space-y-1.5 text-right">
+              <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">قیمت ورود (Price Range)</label>
+              <div className="flex gap-2 items-center">
+                <input
+                  type="number"
+                  placeholder="حداقل قیمت"
+                  value={minPrice}
+                  onChange={(e) => setMinPrice(e.target.value)}
+                  className="w-full text-center px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+                <span className="text-slate-300 dark:text-zinc-750 font-bold">تا</span>
+                <input
+                  type="number"
+                  placeholder="حداکثر قیمت"
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
+                  className="w-full text-center px-2 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+
+            {/* Dynamic Custom Date Picker Fields */}
+            {dateRange === 'custom' && (
+              <div className="col-span-full mt-2 pt-3 border-t border-dashed border-slate-100 dark:border-zinc-800/60 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">از تاریخ شروع (From Date)</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+                <div className="space-y-1.5 text-right">
+                  <label className="text-[10px] font-bold text-slate-400 dark:text-zinc-500 uppercase tracking-wider block">تا تاریخ پایان (To Date)</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-1.5 text-xs rounded-xl border border-slate-200 dark:border-zinc-700 bg-white dark:bg-zinc-850 text-slate-800 dark:text-zinc-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Conditional rendering based on viewMode */}

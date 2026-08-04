@@ -253,27 +253,19 @@ export default function AddTradeModal({ onClose, onSave, accounts, tradeToEdit }
     reader.readAsDataURL(file);
   };
 
-  // Helper to process local video file upload
+  // Helper to process local video file upload without IndexedDB bloating
   const processVideoFile = (file: File) => {
     if (!file.type.startsWith('video/')) {
       setError("Please upload a valid video file (MP4, WebM, OGG).");
       return;
     }
-    // Limit to 45MB to keep it safe for local storage / indexedDB
-    if (file.size > 45 * 1024 * 1024) {
-      setError("Video file is too large. Please select a video under 45MB or use a video link (YouTube, Loom).");
-      return;
-    }
 
+    // Instead of reading the heavy video into browser base64 memory (which bloats IndexedDB),
+    // we set it as a linked local file reference that streams instantly from your hard drive!
+    setVideoUrl(`local-file://${file.name}`);
+    setUploadedVideoBase64(null); // Clear uploaded base64 to save storage
     setVideoFileName(file.name);
     setError(null);
-
-    const reader = new FileReader();
-    reader.onload = (readerEvent) => {
-      const base64Data = readerEvent.target?.result as string;
-      setUploadedVideoBase64(base64Data);
-    };
-    reader.readAsDataURL(file);
   };
 
   // Copy extraction prompt for external AI (fully English!)
